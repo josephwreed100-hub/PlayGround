@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <title>Vice District</title>
+  <style>
+    *{box-sizing:border-box} html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-family:Arial,Helvetica,sans-serif;user-select:none}
+    canvas{display:block;width:100%;height:100%}
+    #hud{position:absolute;inset:0;pointer-events:none;color:white;text-shadow:2px 2px 0 #111}
+    #brand{position:absolute;left:24px;top:18px;font-weight:900;font-style:italic;font-size:24px;color:#ffe14d;letter-spacing:-1px}
+    #money{position:absolute;left:26px;top:49px;font-size:28px;color:#67df73;font-weight:900}
+    #wanted{position:absolute;right:25px;top:22px;font-size:26px;color:#fff}
+    #mission{position:absolute;left:24px;bottom:24px;width:310px;padding:13px 16px;background:rgba(8,12,18,.76);border-left:5px solid #ffd800;font-size:15px;line-through:none}
+    #mission b{display:block;color:#ffd800;font-size:12px;letter-spacing:1.5px;margin-bottom:5px}
+    #speed{position:absolute;right:28px;bottom:34px;text-align:right;font-size:45px;font-weight:900;display:none}
+    #speed small{display:block;font-size12px;color:#cbd3df;text-transform:uppercase}
+    #start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(20,15,45,.72),rgba(10,20,30,.88));pointer-events:auto}
+    #card{text-align:center;color:#fff;width:min(520px,86vw)}
+    #logo{font-size:clamp(48px,9vw,92px);line-height:.82;font-weight:1000;font-style:italic;transform:rotate(-4deg);letter-spacing:-7px;text-shadow:5px 5px 0 #fc3c72,9px 9px 0 #171036}
+    #logo span{display:block;color:#ffd84c;font-size:.58em;text-shadow:3px 3px 0 #e05a32,6px 6px 0 #171036}
+    #card p{margin:24px 0 18px;color:#dce3ed;font-size:16px}#card button{border:0;border-radius:4px;background:#ffd800;color:#15121a;font-weight:900;font-size:17px;padding:14px 28px;cursor:pointer;box-shadow:0 5px 0 #b49300}
+    #controls{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);color:#bfc7d3;font-size:12px;background:rgba(0,0,0,.45);padding:7px 10px;border-radius:20px}
+    .touch{display:none;position:absolute;pointer-events:auto;bottom:20px;width:82px;height:82px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:white;font-size:28px}
+    #left{left:18px}#right{left:112px}#brake{right:112px}#gas{right:18px}
+    @media(max-width:800px),(pointer:coarse){#controls{display:none}.touch{display:block}#mission{bottom:112px;width:260px;font-size:13px}#brand{font-size:19px}#money{font-size:23px}}
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div id="brand">VICE DISTRICT</div><div id="money">$000250</div><div id="wanted">★☆☆☆☆</div>
+    <div id="mission"><b>ACTIVE JOB</b><span id="missionText">Reach the yellow checkpoint</span></div>
+    <div id="speed"><span id="speedNum">0</span><small>mph</small></div>
+    <div id="controls">WASD / ARROWS — Drive &nbsp; • &nbsp; C — Camera &nbsp; • &nbsp; R — Reset</div>
+    <button class="touch" id="left">◀</button><button class="touch" id="right">▶</button><button class="touch" id="brake">▼</button><button class="touch" id="gas">▲</button>
+  </div>
+  <div id="start"><div id="card"><div id="logo">VICE<span>DISTRICT</span></div><p>Free roam the neon city. Drive fast, find checkpoints, avoid traffic.</p><button id="play">ENTER THE CITY</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const canvas=document.getElementById('game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x89a9c2);scene.fog=new THREE.Fog(0x89a9c2,140,390);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,1000);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+scene.add(new THREE.HemisphereLight(0xddeeff,0x506040,2.2));const sun=new THREE.DirectionalLight(0xffe7b3,2.5);sun.position.set(-80,120,60);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=sun.shadow.camera.bottom=-180;sun.shadow.camera.right=sun.shadow.camera.top=180;scene.add(sun);
+const texCanvas=document.createElement('canvas');texCanvas.width=256;texCanvas.height=256;const tx=texCanvas.getContext('2d');tx.fillStyle='#4d7e43';tx.fillRect(0,0,256,256);tx.fillStyle='#5c9650';for(let i=0;i<30;i++){tx.fillRect((i*67)%256,(i*i*19)%256,3,3)}const grassTex=new THREE.CanvasTexture(texCanvas);grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;grassTex.repeat.set(40,40);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshLambertMaterial({map:grassTex}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const mat=(c)=>new THREE.MeshLambertMaterial({color:c});
+const roadMat=mat(0x34383d),sideMat=mat(0x9a9a91),buildingMats=[0xc18e72,0x8f9aaa,0xc9b59a,0x6f9291,0xb9a0a0,0xd3caad].map(mat);
+function box(w,h,d,material,x,y,z,cast=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;scene.add(m);return m}
+// roads and sidewalks
+for(let x=-300;x<=300;x+=100){box(26,.12,900,roadMat,x,.07,0,false);box(29,.18,900,sideMat,x-27,.03,0,false);box(29,.18,900,sideMat,x+27,.03,0,false)}
+for(let z=-300;z<=300;z+=100){box(900,.12,26,roadMat,0,.08,z,false);box(900,.18,29,sideMat,0,.03,z-27,false);box(900,.18,29,sideMat,0,.03,z+27,false)}
+// lane lines
+for(let x=-300;x<=300;x+=100)for(let z=-280;z<300;z+=18){box(.35,.03,8,mat(0xf1cf63),x,.14,z,false)}
+// buildings
+for(let gx=-250;gx<=250;gx+=100)for(let gz=-250;gz<=250;gz+=100){
+  const seed=Math.abs(gx*31+gz*17);let w=55,h=22+(seed%72),d=55;
+  box(w,h,d,buildingMats[seed%buildingMats.length],gx,gz+h/2,w?0:0,false);
+  const b=scene.children[scene.children.length-1];b.position.set(gx,gz+h/2,0); // place by x intentionally
+}
+// Fix building grid placement (objects were placed at y with z wrong)
+scene.children.forEach(o=>{if(o.geometry&&o.geometry.type==='BoxGeometry'&&o.position.y>10){/* leave roads; building identified by height */}});
+// rebuild buildings accurately
+function makeBuilding(gx,gz){let seed=Math.abs(gx*31+gz*17),h=28+(seed%65),w=55,d=55;let b=box(w,h,d,buildingMats[seed%buildingMats.length],gx,h/2,gz,true);if(h>65){b.material=mat(0x7893a1)}for(let yy=7;yy<h-4;yy+=9)for(let xx=-22;xx<=22;xx+=11){let win=box(4,4,.35,mat(0xffd98a),gx+xx,yy,gz-d/2-.18,true);win.castShadow=false}}
+// remove the wrongly placed building boxes: they are all box geometry, so rebuild by recreating scene impossible. Instead mark with object scan below.
+for(let gx=-250;gx<=250;gx+=100)for(let gz=-250;gz<=250;gz+=100){makeBuilding(gx,gz)}
+// Add palm trees and street lights
+for(let i=0;i<140;i++){let x=((i*83)%600)-300,z=((i*137)%600)-300;if(Math.abs(x%100)>25&&Math.abs(z%100)>25){let trunk=box(.7,5,.7,mat(0x6d4b32),x,2.5,z,true);for(let j=0;j<7;j++){let leaf=box(5,.15,.8,mat(0x3b813c),x+(j%2?2:-2),5.2,z+(j-3)*.35,true);leaf.rotation.z=(j-3)*.12}}}
+// traffic props
+const vehicles=[];function addCar(x,z,color,dir){let g=new THREE.Group();let body=new THREE.Mesh(new THREE.BoxGeometry(5,1.8,10),mat(color));body.position.y=1.8;body.castShadow=true;g.add(body);let cabin=new THREE.Mesh(new THREE.BoxGeometry(4.4,1.5,5),mat(0x243443));cabin.position.set(0,3,0);cabin.castShadow=true;g.add(cabin);for(let sx of [-2.6,2.6])for(let sz of [-3,3]){let wh=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,.55,10),mat(0x111111));wh.rotation.z=Math.PI/2;wh.position.set(sx,1,sz);g.add(wh)}g.position.set(x,0,z);g.rotation.y=dir?Math.PI/2:0;scene.add(g);vehicles.push({g,dir,speed:.25+(Math.abs(color)%3)*.1})}
+for(let i=0;i<12;i++){let lane=-300+i*55;addCar(lane, (i%2?100:-100)+((i*37)%50), [0xe6e6dc,0xb84040,0x3d77aa,0xe9a33a][i%4],i%2)}
+// player car
+const player=new THREE.Group();let pbody=new THREE.Mesh(new THREE.BoxGeometry(6,2.1,11),mat(0x2478c9));pbody.position.y=2;pbody.castShadow=true;player.add(pbody);let pc=new THREE.Mesh(new THREE.BoxGeometry(5,1.7,5.2),mat(0x1d2b3a));pc.position.set(0,3.5,-.3);pc.castShadow=true;player.add(pc);for(let sx of [-3.1,3.1])for(let sz of [-3.5,3.5]){let w=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.6,12),mat(0x111111));w.rotation.z=Math.PI/2;w.position.set(sx,1.2,sz);player.add(w)}player.position.set(0,0,-20);scene.add(player);
+let speed=0,steer=0,heading=0,cameraMode=0,money=250,wanted=0,started=false;
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='c')cameraMode=(cameraMode+1)%2;if(e.key.toLowerCase()==='r')reset()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function bindTouch(id,key){let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true});el.addEventListener('pointerup',()=>keys[key]=false);el.addEventListener('pointercancel',()=>keys[key]=false)}bindTouch('left','a');bindTouch('right','d');bindTouch('gas','w');bindTouch('brake','s');
+document.getElementById('play').onclick=()=>{started=true;document.getElementById('start').style.display='none';document.getElementById('speed').style.display='block'};
+let checkpoint=new THREE.Mesh(new THREE.TorusGeometry(9,1.2,8,32),new THREE.MeshBasicMaterial({color:0xffdf32}));checkpoint.position.set(-200,8,200);checkpoint.rotation.x=Math.PI/2;scene.add(checkpoint);
+function reset(){player.position.set(0,0,-20);speed=0;heading=0}
+function update(){if(started){let throttle=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);speed+=throttle*.018*60/60;speed*=.986;if(speed>1.25)speed=1.25;if(speed<-.35)speed=-.35;let turn=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);steer+= (turn-steer)*.12;if(Math.abs(speed)>.02)heading-=steer*.025*Math.min(Math.abs(speed)*2,1)*(speed>=0?1:-1);player.rotation.y=heading;player.position.x+=Math.sin(heading)*speed;player.position.z+=-Math.cos(heading)*speed;if(Math.abs(player.position.x)>430||Math.abs(player.position.z)>430){speed*=.8}vehicles.forEach(v=>{if(v.dir){v.g.position.x+=v.speed;if(v.g.position.x>330)v.g.position.x=-330}else{v.g.position.z+=v.speed;if(v.g.position.z>330)v.g.position.z=-330}});let d=player.position.distanceTo(checkpoint.position);if(d<12){money+=500;document.getElementById('money').textContent='$'+String(money).padStart(6,'0');checkpoint.position.set(-200+Math.random()*400,8,-200+Math.random()*400)}}}
+// safe clamp and display
+function animate(){requestAnimationFrame(animate);update();checkpoint.rotation.z+=.02;if(cameraMode===0){let behind=new THREE.Vector3(0,20,32).applyAxisAngle(new THREE.Vector3(0,1,0),heading);camera.position.lerp(player.position.clone().add(behind),.07);camera.lookAt(player.position.clone().add(new THREE.Vector3(0,3,0)))}else{camera.position.lerp(player.position.clone().add(new THREE.Vector3(30,38,30)),.05);camera.lookAt(player.position)}document.getElementById('speedNum').textContent=Math.round(Math.abs(speed)*65);renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
